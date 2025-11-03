@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Caixa Eletrônico</title>
+<style>
+    body {
+        font-family: Arial, sans-serif;
+        background-color: #1a1a1a;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+    }
+    #caixa {
+        background-color: #2c3e50;
+        width: 400px;
+        padding: 20px;
+        border-radius: 15px;
+        box-shadow: 0 0 25px #000;
+        color: white;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    #tela {
+        background-color: #2980b9;
+        width: 100%;
+        height: 100px;
+        border-radius: 10px;
+        margin-bottom: 10px;
+        padding: 15px;
+        overflow-y: auto;
+        font-size: 16px;
+        text-align: center;
+    }
+    #visorValor {
+        background-color: #16a085;
+        width: 100%;
+        text-align: center;
+        font-size: 20px;
+        padding: 10px;
+        border-radius: 8px;
+        margin-bottom: 10px;
+        color: white;
+    }
+    #notificacoes {
+        background-color: #34495e;
+        width: 100%;
+        height: 100px;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        padding: 10px;
+        overflow-y: auto;
+        font-size: 14px;
+    }
+    button {
+        width: 100%;
+        padding: 15px;
+        margin: 5px 0;
+        font-size: 16px;
+        border-radius: 10px;
+        border: none;
+        cursor: pointer;
+        transition: transform 0.1s;
+    }
+    button:active,
+    .pressionada {
+        transform: translateY(3px);
+        box-shadow: inset 0 0 5px #000;
+    }
+    .entrada { background-color: #27ae60; color: white; }
+    .saida { background-color: #c0392b; color: white; }
+    .acao { background-color: #f39c12; color: white; }
+    #teclado {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 10px;
+        width: 100%;
+    }
+    .tecla {
+        padding: 15px;
+        font-size: 18px;
+        border-radius: 8px;
+        border: none;
+        cursor: pointer;
+        background-color: #7f8c8d;
+        color: white;
+        transition: transform 0.1s;
+    }
+    .tecla:active,
+    .tecla.pressionada {
+        transform: translateY(3px);
+        box-shadow: inset 0 0 5px #000;
+    }
+    input {
+        width: 100%;
+        padding: 10px;
+        margin-bottom: 10px;
+        border-radius: 5px;
+        border: none;
+        font-size: 16px;
+    }
+</style>
+</head>
+<body>
+
+<div id="caixa">
+    <div id="tela">💡 Bem-vindo ao Caixa Eletrônico!<br>Digite o saldo inicial para começar.</div>
+    <input type="number" id="saldoInicial" placeholder="Digite saldo inicial">
+    <button id="iniciar" class="acao">Iniciar</button>
+    
+    <div id="botoes" style="display:none;">
+        <button id="sacar" class="entrada">Sacar</button>
+        <button id="depositar" class="entrada">Depositar</button>
+        <button id="verSaldo" class="saida">Ver Saldo</button>
+    </div>
+
+    <!-- Visor para mostrar valor digitado -->
+    <div id="visorValor">R$0,00</div>
+
+    <div id="teclado" style="display:none;">
+        <button class="tecla">1</button>
+        <button class="tecla">2</button>
+        <button class="tecla">3</button>
+        <button class="tecla">4</button>
+        <button class="tecla">5</button>
+        <button class="tecla">6</button>
+        <button class="tecla">7</button>
+        <button class="tecla">8</button>
+        <button class="tecla">9</button>
+        <button class="tecla">0</button>
+        <button class="tecla" id="clear">C</button>
+        <button class="tecla" id="enter">OK</button>
+    </div>
+
+    <div id="notificacoes"></div>
+</div>
+
+<script>
+let saldo = 0;
+let logTransacoes = JSON.parse(localStorage.getItem('logTransacoes')) || [];
+let valorAtual = '';
+let acaoAtual = '';
+
+const tela = document.getElementById('tela');
+const visorValor = document.getElementById('visorValor');
+const notificacoes = document.getElementById('notificacoes');
+const iniciar = document.getElementById('iniciar');
+const saldoInicialInput = document.getElementById('saldoInicial');
+const botoes = document.getElementById('botoes');
+const sacarBtn = document.getElementById('sacar');
+const depositarBtn = document.getElementById('depositar');
+const verSaldoBtn = document.getElementById('verSaldo');
+const teclado = document.getElementById('teclado');
+const teclas = document.querySelectorAll('.tecla');
+
+function atualizarTela(msg) {
+    tela.innerHTML = msg;
+}
+
+function atualizarNotificacoes(msg) {
+    notificacoes.innerHTML += msg + '<br>';
+    notificacoes.scrollTop = notificacoes.scrollHeight;
+}
+
+function salvarLog(transacao) {
+    logTransacoes.push(transacao);
+    localStorage.setItem('logTransacoes', JSON.stringify(logTransacoes));
+}
+
+function mostrarValorDigitado(valor) {
+    visorValor.textContent = `R$${valor.toFixed(2)}`;
+}
+
+// efeito de clique
+[iniciar, sacarBtn, depositarBtn, verSaldoBtn].forEach(btn => {
+    btn.addEventListener('click', () => {
+        btn.classList.add('pressionada');
+        setTimeout(() => { btn.classList.remove('pressionada'); }, 100);
+    });
+});
+
+// iniciar
+iniciar.addEventListener('click', () => {
+    saldo = parseFloat(saldoInicialInput.value);
+    if(isNaN(saldo) || saldo < 0) { alert('Digite um valor válido!'); return; }
+    atualizarTela(`💡 Saldo inicial definido: R$${saldo.toFixed(2)}`);
+    salvarLog(`Saldo inicial: R$${saldo.toFixed(2)}`);
+    saldoInicialInput.style.display = 'none';
+    iniciar.style.display = 'none';
+    botoes.style.display = 'block';
+    teclado.style.display = 'grid';
+});
+
+// ação
+[sacarBtn, depositarBtn, verSaldoBtn].forEach(btn => {
+    btn.addEventListener('click', () => {
+        valorAtual = '';
+        mostrarValorDigitado(0);
+        if(btn === sacarBtn) {
+            acaoAtual = 'sacar';
+            atualizarTela('💡 Digite o valor para saque usando o teclado abaixo e pressione OK.');
+        } else if(btn === depositarBtn) {
+            acaoAtual = 'depositar';
+            atualizarTela('💡 Digite o valor para depósito usando o teclado abaixo e pressione OK.');
+        } else if(btn === verSaldoBtn) {
+            atualizarTela(`💡 Saldo atual: R$${saldo.toFixed(2)}`);
+            salvarLog(`Consulta de saldo: R$${saldo.toFixed(2)}`);
+            atualizarNotificacoes(`💡 Saída: saldo atual R$${saldo.toFixed(2)}`);
+        }
+    });
+});
+
+// teclado atualizado
+teclas.forEach(tecla => {
+    tecla.addEventListener('click', () => {
+        // efeito visual
+        tecla.classList.add('pressionada');
+        setTimeout(() => { tecla.classList.remove('pressionada'); }, 100);
+
+        if(tecla.id === 'clear') {
+            valorAtual = '';
+            mostrarValorDigitado(0);
+        } else if(tecla.id === 'enter') {
+            let valor = parseInt(valorAtual || '0', 10)/100;
+            if(isNaN(valor) || valor <= 0) {
+                atualizarTela('⚠️ Valor inválido. Digite novamente.');
+                valorAtual = '';
+                mostrarValorDigitado(0);
+                return;
+            }
+            mostrarValorDigitado(valor);
+
+            // lógica de saque/deposito
+            if(acaoAtual === 'sacar') {
+                if(valor > saldo) { 
+                    atualizarTela(`⚠️ Saldo insuficiente. Valor digitado: R$${valor.toFixed(2)}`);
+                    valorAtual = ''; 
+                    mostrarValorDigitado(0);
+                    return; 
+                }
+                saldo -= valor;
+                atualizarNotificacoes(`💡 Entrada: teclado usado para digitar saque de R$${valor.toFixed(2)}`);
+                atualizarNotificacoes(`💡 Saída: R$${valor.toFixed(2)} entregue ao cliente`);
+                salvarLog(`Saque: R$${valor.toFixed(2)}`);
+            } else if(acaoAtual === 'depositar') {
+                saldo += valor;
+                atualizarNotificacoes(`💡 Entrada: teclado usado para digitar depósito de R$${valor.toFixed(2)}`);
+                atualizarNotificacoes(`💡 Saída: R$${valor.toFixed(2)} creditado na conta`);
+                salvarLog(`Depósito: R$${valor.toFixed(2)}`);
+            }
+
+            valorAtual = ''; // reset após OK
+            mostrarValorDigitado(0);
+        } else {
+            valorAtual += tecla.textContent;
+            let numero = parseInt(valorAtual, 10)/100;
+            mostrarValorDigitado(numero);
+        }
+    });
+});
+</script>
+
+</body>
+</html>
